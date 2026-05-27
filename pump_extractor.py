@@ -370,27 +370,63 @@ IMPORTANT:
 - If the text describes the SAME pump with various details, combine them into ONE pump entry
 - Look for indicators like "Pump A", "Pump B", "Set 1", "Set 2", or different specification values
 
-For each DISTINCT pump found, extract:
-- flow_rate (with units like GPM, LPM, m³/h, L/s)
-- head (with units like m, ft, bar, PSI, kPa)
-- power (with units like HP, kW)
+For each DISTINCT pump found, extract the following specifications (if available):
+
+**Performance Specifications:**
+- pump_type (e.g., centrifugal, submersible, vertical, horizontal, multistage, end suction)
+- flow_rate (with units like GPM, LPM, m³/h, L/s, gal/min)
+- head (total differential head with units like m, ft, bar, PSI, kPa)
+- efficiency (efficiency at BEP, e.g., "85%", "90%")
+- npshr (Net Positive Suction Head Required with units like m, ft)
+- power (rated power with units like HP, kW)
 - speed (with units like RPM)
-- pump_type (e.g., centrifugal, submersible, vertical, horizontal, multistage)
-- quantity (number of units)
-- size (diameter with units like mm, inch)
+
+**Electrical Specifications:**
+- voltage (e.g., "460V", "380V", "415V")
+- frequency (e.g., "50 Hz", "60 Hz")
+- driver_type (e.g., "electric motor", "diesel engine", "VFD")
+
+**Material Specifications:**
+- casing_material (e.g., "cast iron", "stainless steel", "bronze")
+- impeller_material (e.g., "cast iron", "stainless steel", "bronze")
+- shaft_material (e.g., "stainless steel", "carbon steel")
+
+**Standards & Compliance:**
+- applicable_standard (e.g., "API 610", "ISO 2858", "ANSI B73.1")
+- secondary_standard (any additional standards mentioned)
+
+**Operating Conditions:**
+- operating_temperature (e.g., "up to 200°F", "90°C max", "-20°C to 120°C")
+- design_pressure (e.g., "150 PSI", "10 bar", "16 kg/cm²")
+
+**Other Specifications:**
+- quantity (number of units, e.g., "2", "3")
+- size (diameter with units like mm, inch, e.g., "6 inch", "150 mm")
+- connection_size (suction/discharge sizes, e.g., "4 inch suction, 3 inch discharge")
 
 Return ONLY a JSON array of pump objects. Each pump object should have the specifications as keys.
-If a specification is not found, omit that key.
+If a specification is not found, omit that key (do not use null or empty string).
 If no pumps are found, return an empty array [].
 
 Example format:
 [
   {{
+    "pump_type": "horizontal end suction centrifugal",
     "flow_rate": "500 GPM",
     "head": "150 ft",
+    "efficiency": "85%",
+    "npshr": "10 ft",
     "power": "50 HP",
     "speed": "1750 RPM",
-    "pump_type": "centrifugal",
+    "voltage": "460V",
+    "frequency": "60 Hz",
+    "driver_type": "electric motor",
+    "casing_material": "cast iron",
+    "impeller_material": "bronze",
+    "shaft_material": "stainless steel",
+    "applicable_standard": "ANSI B73.1",
+    "operating_temperature": "up to 200°F",
+    "design_pressure": "150 PSI",
     "quantity": "2",
     "size": "6 inch"
   }}
@@ -473,13 +509,39 @@ JSON output:
         }
         
         patterns = {
-            'flow_rate': r'(?:flow\s*rate|discharge|capacity)[:\s]*([0-9.,]+\s*(?:gpm|lpm|m3/h|l/s|gal/min))',
-            'head': r'(?:head|pressure)[:\s]*([0-9.,]+\s*(?:m|ft|bar|psi|kpa))',
-            'power': r'(?:power|motor)[:\s]*([0-9.,]+\s*(?:hp|kw|kilowatt))',
+            # Performance Specifications
+            'flow_rate': r'(?:flow\s*rate|discharge|capacity)[:\s]*([0-9.,]+\s*(?:gpm|lpm|m3/h|m³/h|l/s|gal/min))',
+            'head': r'(?:head|total\s*differential\s*head|tdh|pressure)[:\s]*([0-9.,]+\s*(?:m|ft|bar|psi|kpa))',
+            'efficiency': r'(?:efficiency|eff\.?)[:\s]*([0-9.,]+\s*%)',
+            'npshr': r'(?:npsh|npshr|npsh\s*required)[:\s]*([0-9.,]+\s*(?:m|ft))',
+            'power': r'(?:power|motor\s*power|rated\s*power)[:\s]*([0-9.,]+\s*(?:hp|kw|kilowatt))',
             'speed': r'(?:speed|rpm)[:\s]*([0-9.,]+\s*(?:rpm))',
-            'pump_type': r'(centrifugal|submersible|vertical|horizontal|multistage|single\s*stage)',
+            
+            # Pump Type
+            'pump_type': r'(centrifugal|submersible|vertical|horizontal|multistage|single\s*stage|end\s*suction)',
+            
+            # Electrical Specifications
+            'voltage': r'(?:voltage|volt)[:\s]*([0-9.,]+\s*(?:v|volt|volts))',
+            'frequency': r'(?:frequency|freq\.?)[:\s]*([0-9.,]+\s*(?:hz|hertz))',
+            'driver_type': r'(electric\s*motor|diesel\s*engine|vfd|variable\s*frequency\s*drive)',
+            
+            # Material Specifications
+            'casing_material': r'(?:casing\s*material|casing)[:\s]*(cast\s*iron|stainless\s*steel|bronze|carbon\s*steel|ductile\s*iron)',
+            'impeller_material': r'(?:impeller\s*material|impeller)[:\s]*(cast\s*iron|stainless\s*steel|bronze|carbon\s*steel)',
+            'shaft_material': r'(?:shaft\s*material|shaft)[:\s]*(stainless\s*steel|carbon\s*steel|alloy\s*steel)',
+            
+            # Standards
+            'applicable_standard': r'(?:standard|applicable\s*standard)[:\s]*(api\s*610|iso\s*2858|ansi\s*b73\.1|din\s*24255|is\s*[0-9]+)',
+            'secondary_standard': r'(?:secondary\s*standard|additional\s*standard)[:\s]*([a-z0-9\s\.]+)',
+            
+            # Operating Conditions
+            'operating_temperature': r'(?:operating\s*temperature|temperature|temp\.?)[:\s]*([0-9.,\-]+\s*(?:°f|°c|f|c|deg\s*f|deg\s*c))',
+            'design_pressure': r'(?:design\s*pressure|max\s*pressure)[:\s]*([0-9.,]+\s*(?:psi|bar|kpa|kg/cm²))',
+            
+            # Other
             'quantity': r'(?:quantity|qty|no\.|number)[:\s]*([0-9]+)',
             'size': r'(?:size|diameter)[:\s]*([0-9.,]+\s*(?:mm|inch|in|"))',
+            'connection_size': r'(?:connection|suction|discharge)[:\s]*([0-9.,]+\s*(?:mm|inch|in|"))',
         }
         
         for spec_name, pattern in patterns.items():

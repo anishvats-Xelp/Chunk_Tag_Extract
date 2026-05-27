@@ -17,7 +17,7 @@ warnings.filterwarnings('ignore', module='transformers')
 
 # Page configuration
 st.set_page_config(
-    page_title="Pump Details Extractor (Gemini)",
+    page_title="Pump Details Extractor",
     page_icon="🔧",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -52,13 +52,14 @@ st.markdown("""
         background-color: #f8f9fa;
         border-radius: 0.25rem;
     }
-    .gemini-badge {
-        background: linear-gradient(45deg, #4285f4, #34a853, #fbbc05, #ea4335);
-        color: white;
-        padding: 0.25rem 0.75rem;
-        border-radius: 1rem;
-        font-size: 0.85rem;
-        font-weight: bold;
+    /* Make text in disabled text areas more readable */
+    .stTextArea textarea[disabled] {
+        color: #000000 !important;
+        -webkit-text-fill-color: #000000 !important;
+        opacity: 1 !important;
+        background-color: #f8f9fa !important;
+        font-size: 14px !important;
+        line-height: 1.5 !important;
     }
     </style>
 """, unsafe_allow_html=True)
@@ -73,10 +74,10 @@ if 'api_key' not in st.session_state:
     st.session_state.api_key = os.getenv('GOOGLE_API_KEY', '')
 
 # Header
-st.markdown('<h1 class="main-header">🔧 Pump Details Extractor <span class="gemini-badge">Powered by Gemini</span></h1>', unsafe_allow_html=True)
+st.markdown('<h1 class="main-header">🔧 Pump Details Extractor</h1>', unsafe_allow_html=True)
 st.markdown("""
     <p style="text-align: center; color: #666; font-size: 1.1rem;">
-    Extract pump specifications using Google Gemini for embeddings and intelligent extraction
+    Extract pump specifications using AI-powered semantic understanding and intelligent extraction
     </p>
 """, unsafe_allow_html=True)
 
@@ -158,9 +159,9 @@ with st.sidebar:
     
     st.subheader("📖 About")
     st.info("""
-    **Powered by Google Gemini**
+    **AI-Powered Extraction**
     
-    - 768-dimensional embeddings
+    - High-dimensional embeddings
     - Context-aware extraction
     - Multi-pump detection
     - Natural language understanding
@@ -191,7 +192,7 @@ with tab1:
     
     with col2:
         st.info("""
-        **Gemini Advantages:**
+        **AI Advantages:**
         - 🧠 Better context understanding
         - 🎯 Handles format variations
         - 🔄 Extracts multiple pumps
@@ -204,14 +205,14 @@ with tab1:
     col1, col2, col3 = st.columns([1, 2, 1])
     with col2:
         process_button = st.button(
-            "🚀 Process with Gemini",
+            "🚀 Process Document",
             type="primary",
             use_container_width=True,
             disabled=(uploaded_file is None or not st.session_state.api_key)
         )
     
     if process_button and uploaded_file is not None and st.session_state.api_key:
-        with st.spinner("🔄 Processing with Gemini... This may take a moment..."):
+        with st.spinner("🔄 Processing document... This may take a moment..."):
             try:
                 # Save uploaded file temporarily
                 with tempfile.NamedTemporaryFile(delete=False, suffix='.md', mode='w', encoding='utf-8') as tmp_file:
@@ -244,7 +245,7 @@ with tab1:
                 # Clean up temp file
                 os.unlink(tmp_file_path)
                 
-                st.success("✅ Processing complete with Gemini!")
+                st.success("✅ Processing complete!")
                 st.balloons()
                 
             except Exception as e:
@@ -287,9 +288,6 @@ with tab2:
                 value=f"{detection_rate:.1f}%"
             )
         
-        # Model info
-        st.info(f"🤖 **Models Used:** Embedding: `{results['models_used']['embedding']}` | Generation: `{results['models_used']['generation']}`")
-        
         st.divider()
         
         # Pump details
@@ -298,7 +296,7 @@ with tab2:
             
             for i, pump in enumerate(results['extracted_pumps'], 1):
                 with st.container():
-                    method_badge = "🤖 Gemini" if pump.get('extraction_method') == 'gemini' else "📝 Regex"
+                    method_badge = "🤖 AI" if pump.get('extraction_method') == 'gemini' else "📝 Regex"
                     chunk_ids = pump.get('chunk_ids', [pump.get('chunk_id')])  # Handle both old and new format
                     chunk_ids_str = ', '.join(map(str, chunk_ids)) if isinstance(chunk_ids, list) else str(chunk_ids)
                     section_header = pump.get('section_header', 'N/A')
@@ -331,7 +329,7 @@ with tab2:
                         st.text_area(
                             f"Combined text from chunks {chunk_ids_str}",
                             pump['raw_text'],
-                            height=200,
+                            height=500,
                             key=f"pump_{i}_text",
                             disabled=True
                         )
@@ -389,7 +387,7 @@ with tab3:
                     st.text_area(
                         "Content",
                         chunk['text'],
-                        height=150,
+                        height=400,
                         key=f"chunk_{chunk['id']}_detail",
                         disabled=True
                     )
@@ -453,13 +451,15 @@ with tab5:
                 else:
                     return obj
             
-            serializable_results = convert_to_serializable(results)
+            # Remove models_used from results before export
+            export_results = {k: v for k, v in results.items() if k != 'models_used'}
+            serializable_results = convert_to_serializable(export_results)
             json_str = json.dumps(serializable_results, indent=2, ensure_ascii=False)
             
             st.download_button(
                 label="⬇️ Download JSON",
                 data=json_str,
-                file_name="pump_extraction_results_gemini.json",
+                file_name="pump_extraction_results.json",
                 mime="application/json",
                 use_container_width=True
             )
@@ -526,7 +526,9 @@ with tab5:
                 else:
                     return obj
             
-            serializable_results = convert_to_serializable(results)
+            # Remove models_used from results before preview
+            preview_results = {k: v for k, v in results.items() if k != 'models_used'}
+            serializable_results = convert_to_serializable(preview_results)
             st.json(serializable_results)
         
         with preview_tab2:
@@ -722,7 +724,7 @@ with tab4:
                     st.text_area(
                         "Content",
                         chunk['text'],
-                        height=200,
+                        height=400,
                         key=f"all_chunks_view_{chunk['id']}",
                         disabled=True,
                         label_visibility="collapsed"
@@ -734,7 +736,7 @@ with tab4:
 st.divider()
 st.markdown("""
     <div style="text-align: center; color: #666; padding: 2rem;">
-        <p>🔧 Pump Details Extractor | <span class="gemini-badge">Powered by Google Gemini</span></p>
-        <p style="font-size: 0.9rem;">Intelligent embeddings • Context-aware extraction • Multiple pump support</p>
+        <p>🔧 Pump Details Extractor</p>
+        <p style="font-size: 0.9rem;">AI-powered extraction • Context-aware analysis • Multiple pump support</p>
     </div>
 """, unsafe_allow_html=True)
